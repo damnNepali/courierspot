@@ -478,6 +478,73 @@ def parcel_edit(request, pk):
 
 
 @panel_required
+def parcel_items_edit(request, pk):
+    """Edit ONLY the item list of each box after a shipment is saved:
+    item names and quantities, add or remove items. Box weights, rates,
+    charges, declared USD values and invoice totals are NOT touched."""
+    parcel = get_object_or_404(
+        branch_scope(Parcel.objects.filter(is_draft=False), request.user), pk=pk)
+    boxes = list(parcel.boxes.order_by('id').prefetch_related('items'))
+    if request.method == 'POST':
+        errors, plan = [], []   # plan: (box_no, box, kept/changed items, new items, deleted)
+        for bi, box in enumerate(boxes, 1):
+            keep, deleted = [], []
+            for item in box.items.order_by('id'):
+                if request.POST.get(f'del_{item.id}'):
+                    deleted.append(item)
+                    continue
+                name = request.POST.get(f'name_{item.id}', item.name).strip()
+                qty = request.POST.get(f'qty_{item.id}', str(item.quantity)).strip()
+                if not name:
+                    errors.append(f'Box {bi}: item name cannot be empty.')
+                if not qty.isdigit() or int(qty) < 1:
+                    errors.append(f'Box {bi}: quantity for "{name or item.name}" must be 1 or more.')
+                    qty = '1'
+                keep.append((item, name, int(qty)))
+            new = []
+            for name, qty in zip(request.POST.getlist(f'new_name_{box.id}'),
+                                 request.POST.getlist(f'new_qty_{box.id}')):
+                name, qty = name.strip(), qty.strip()
+                if not name and not qty:
+                    continue
+                if not name:
+                    errors.append(f'Box {bi}: new item name cannot be empty.')
+                if not qty.isdigit() or int(qty) < 1:
+                    errors.append(f'Box {bi}: quantity for new item "{name}" must be 1 or more.')
+                    qty = '1'
+                new.append((name, int(qty)))
+            if not keep and not new:
+                errors.append(f'Box {bi} must keep at least one item.')
+            plan.append((bi, box, keep, new, deleted))
+        if errors:
+            for e in dict.fromkeys(errors):
+                messages.error(request, e)
+            return redirect('parcel_items_edit', pk=pk)
+        changes = []
+        with transaction.atomic():
+            for bi, box, keep, new, deleted in plan:
+                for item in deleted:
+                    changes.append(f'Box {bi}: removed {item.name} ×{item.quantity}')
+                    item.delete()
+                for item, name, qty in keep:
+                    if name != item.name or qty != item.quantity:
+                        changes.append(f'Box {bi}: {item.name} ×{item.quantity} → {name} ×{qty}')
+                        item.name, item.quantity = name, qty
+                        item.save(update_fields=['name', 'quantity'])
+                for name, qty in new:
+                    BoxItem.objects.create(box=box, name=name, quantity=qty)
+                    changes.append(f'Box {bi}: added {name} ×{qty}')
+        if changes:
+            log(request.user, f'{parcel.tracking_id}: items edited — ' + '; '.join(changes))
+            messages.success(request, f'Items updated ({len(changes)} change'
+                                      f'{"s" if len(changes) != 1 else ""}). Weights and prices unchanged.')
+        else:
+            messages.info(request, 'No item changes.')
+        return redirect('parcel_detail', pk=pk)
+    return render(request, 'panel/parcel_items_edit.html', {'parcel': parcel, 'boxes': boxes})
+
+
+@panel_required
 def invoice_print(request, pk):
     invoice = get_object_or_404(branch_scope(Invoice.objects.select_related('parcel', 'branch'),
                                              request.user), pk=pk)

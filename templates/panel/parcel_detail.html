@@ -130,6 +130,13 @@
         </a>
 
         <a
+            class="btn ghost"
+            href="{% url 'parcel_items_edit' parcel.pk %}"
+        >
+            📝 Edit Items
+        </a>
+
+        <a
             class="btn navy"
             href="{% url 'hub_invoice_excel' parcel.invoice.pk %}"
         >

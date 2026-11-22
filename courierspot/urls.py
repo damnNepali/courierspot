@@ -57,6 +57,7 @@ urlpatterns = [
     path('panel/parcels/', ops.parcel_list, name='parcel_list'),
     path('panel/parcels/<int:pk>/', ops.parcel_detail, name='parcel_detail'),
     path('panel/parcels/<int:pk>/edit/', ops.parcel_edit, name='parcel_edit'),
+    path('panel/parcels/<int:pk>/items/', ops.parcel_items_edit, name='parcel_items_edit'),
     path('panel/invoices/<int:pk>/print/', ops.invoice_print, name='invoice_print'),
     path('panel/invoices/<int:pk>/hub-excel/', ops.hub_invoice_excel, name='hub_invoice_excel'),
     path('panel/invoices/<int:pk>/nepal-post/', ops.nepal_post_invoice, name='nepal_post_invoice'),
