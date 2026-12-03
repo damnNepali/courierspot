@@ -76,11 +76,8 @@
     .frame { min-height: 274mm; }
     tr { page-break-inside: avoid; }
   }
-  @media screen and (max-width: 820px) {
-    .page { width: auto; margin: 0 12px 24px; padding: 12px; }
-    .top { flex-direction: column; }
-    .left, .meta { width: 100%; }
-  }
+  /* Screen always shows the exact A4 print layout; narrow windows shrink it to fit. */
+  @media screen { .page { flex: none; } }
 </style>
 </head>
 <body>
@@ -441,6 +438,24 @@
     window.print();
   };
   recalc();
+})();
+</script>
+
+<script>
+/* Narrow window or phone: scale the A4 page down instead of re-arranging it,
+   so the screen looks exactly like the printout. */
+(function () {
+  var page = document.querySelector('.page');
+  function fit() {
+    page.style.zoom = 1;
+    var avail = document.documentElement.clientWidth - 16;
+    var z = Math.min(1, avail / page.offsetWidth);
+    page.style.zoom = z < 1 ? z : '';
+  }
+  window.addEventListener('resize', fit);
+  window.addEventListener('beforeprint', function () { page.style.zoom = ''; });
+  window.addEventListener('afterprint', fit);
+  fit();
 })();
 </script>
 
