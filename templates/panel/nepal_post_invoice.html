@@ -19,6 +19,10 @@
   .np-dims .x { color: #9a3412; }
   .dimline { font-size: 11px; }
   .nm, .qt { outline: none; border-radius: 3px; text-transform: uppercase; }
+  .pe { outline: none; border-radius: 3px; }
+  .pe:hover { background: #fff7d6; box-shadow: 0 0 0 1px #f59e0b; }
+  .pe:focus { background: #fff7d6; box-shadow: 0 0 0 2px #f59e0b; }
+  .pe:empty::before { content: 'click to add'; color: #b8b8b8; font-style: italic; }
   .nm:hover, .qt:hover { background: #fff7d6; box-shadow: 0 0 0 1px #f59e0b; }
   .nm:focus, .qt:focus { background: #fff7d6; box-shadow: 0 0 0 2px #f59e0b; }
   .qt { display: inline-block; min-width: 24px; }
@@ -66,7 +70,8 @@
     body { background: #fff; }
     .toolbar, .no-print, .rm { display: none !important; }
     td.namecell { padding-right: 6px; }
-    .nm, .qt { background: none !important; box-shadow: none !important; }
+    .nm, .qt, .pe { background: none !important; box-shadow: none !important; }
+    .pe:empty { display: none; }
     .page { margin: 0; padding: 0; width: auto; min-height: 0; }
     .frame { min-height: 274mm; }
     tr { page-break-inside: avoid; }
@@ -147,7 +152,7 @@
 
 {% if rows %}
 <div class="np-hint no-print" id="npHint">
-  <span>✏️ Click an <b>item name</b> or <b>qty</b> on the invoice to change it · <b>✕</b> removes a line · set weight, pcs &amp; size below.
+  <span>✏️ Click any <b>Shipper / Consignee line</b>, <b>item name</b> or <b>qty</b> on the invoice to change it · <b>✕</b> removes a line · set weight, pcs &amp; size below.
     For printing only, nothing is saved. <span id="npOver" class="over" hidden></span></span>
   <button type="button" onclick="npReset()">↺ Reset to original</button>
   <div class="np-dims">
@@ -171,21 +176,21 @@
     <div class="left">
       <div class="boxed">
         <div class="label">SHIPPER</div>
-        <div class="label">{{ shipper.name }}</div>
-        <div class="upper">{{ shipper.address }}</div>
-        <div class="upper">{{ shipper.city }}</div>
-        <div>EXIM CODE: {{ shipper.exim }}</div>
-        <div>PAN NUMBER: {{ shipper.pan }}</div>
-        <div>PHONE: {{ shipper.phone }}</div>
+        <div class="label pe" data-k="s_name">{{ shipper.name }}</div>
+        <div class="upper pe" data-k="s_addr">{{ shipper.address }}</div>
+        <div class="upper pe" data-k="s_city">{{ shipper.city }}</div>
+        <div class="pe" data-k="s_exim">EXIM CODE: {{ shipper.exim }}</div>
+        <div class="pe" data-k="s_pan">PAN NUMBER: {{ shipper.pan }}</div>
+        <div class="pe" data-k="s_phone">PHONE: {{ shipper.phone }}</div>
       </div>
 
       <div class="boxed consignee">
         <div class="label">CONSIGNEE</div>
-        <div class="label upper">{{ parcel.receiver_name }}</div>
-        <div class="upper">{{ parcel.receiver_address }}</div>
-        <div class="upper">{{ parcel.destination_country }}</div>
-        <div>Phone: {{ parcel.receiver_phone }}</div>
-        {% if parcel.receiver_email %}<div>Email: {{ parcel.receiver_email }}</div>{% endif %}
+        <div class="label upper pe" data-k="c_name">{{ parcel.receiver_name }}</div>
+        <div class="upper pe" data-k="c_addr">{{ parcel.receiver_address }}</div>
+        <div class="upper pe" data-k="c_country">{{ parcel.destination_country }}</div>
+        <div class="pe" data-k="c_phone">Phone: {{ parcel.receiver_phone }}</div>
+        <div class="pe" data-k="c_email">{% if parcel.receiver_email %}Email: {{ parcel.receiver_email }}{% endif %}</div>
       </div>
     </div>
 
@@ -357,6 +362,29 @@
     save(state);
   }
 
+  /* Shipper / Consignee lines */
+  var parties = Array.prototype.slice.call(document.querySelectorAll('.pe'));
+  var pState = state._party || {};
+  parties.forEach(function (el) {
+    el.dataset.orig = el.textContent.trim();
+    el.setAttribute('contenteditable', 'true');
+    el.setAttribute('spellcheck', 'false');
+    if (pState[el.dataset.k] !== undefined) el.textContent = pState[el.dataset.k];
+    el.hidden = false;
+    el.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } });
+    el.addEventListener('input', rememberParties);
+    el.addEventListener('blur', function () { el.textContent = el.textContent.trim(); rememberParties(); });
+  });
+  function rememberParties() {
+    var ps = {};
+    parties.forEach(function (el) {
+      var v = el.textContent.trim();
+      if (v !== el.dataset.orig) ps[el.dataset.k] = v;
+    });
+    if (Object.keys(ps).length) state._party = ps; else delete state._party;
+    save(state);
+  }
+
   var bx = state._box || {};
   wIn.value = bx.w || '';
   pIn.value = bx.p || '';
@@ -396,6 +424,7 @@
   window.npReset = function () {
     try { localStorage.removeItem(KEY); } catch (e) {}
     state = {};
+    parties.forEach(function (el) { el.textContent = el.dataset.orig; });
     wIn.value = ''; pIn.value = ''; dIn.forEach(function (i) { i.value = ''; });
     rows.forEach(function (tr) {
       tr.classList.remove('removed');
