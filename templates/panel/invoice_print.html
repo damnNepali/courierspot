@@ -2,6 +2,24 @@
 {% load static %}
 {% block title %}{{ inv.invoice_no }} — Invoice{% endblock %}
 {% block content %}
+<style>
+  /* Printed copy: make GRAND TOTAL the first thing anyone notices.
+     Browsers drop background colours when printing, so use big black bold text
+     in a thick border (works on black-and-white printers too). */
+  @media print {
+    tr.grand-total { background: #fff !important; }
+    tr.grand-total td {
+      color: #000 !important;
+      font-weight: 900 !important;
+      font-size: 21px !important;
+      padding-top: 12px !important; padding-bottom: 12px !important;
+      border-top: 3px solid #000 !important;
+      border-bottom: 3px solid #000 !important;
+    }
+    tr.grand-total td:first-child { border-left: 3px solid #000 !important; }
+    tr.grand-total td:last-child { border-right: 3px solid #000 !important; font-size: 24px !important; }
+  }
+</style>
 <div class="topbar no-print">
   <h1>Invoice {{ inv.invoice_no }}</h1>
   <div><a class="btn ghost" href="{% url 'parcel_detail' inv.parcel.pk %}">← Back to Parcel</a>
@@ -71,7 +89,7 @@
       </td>
           <td style="text-align:right">NPR {{ inv.additional_charges_total|floatformat:2 }}</td></tr>
       <tr><td><b>Customs Tax (compulsory)</b></td><td style="text-align:right"><b>NPR {{ inv.customs_tax|floatformat:2 }}</b></td></tr>
-      <tr style="background:#0B2545;color:#fff"><td style="font-family:'Sora';font-weight:800">GRAND TOTAL</td>
+      <tr class="grand-total" style="background:#0B2545;color:#fff"><td style="font-family:'Sora';font-weight:800">GRAND TOTAL</td>
           <td style="text-align:right;font-family:'Sora';font-weight:800;font-size:17px;color:#F2A900">NPR {{ inv.grand_total|floatformat:2 }}</td></tr>
     </table>
     <div style="text-align:center">
