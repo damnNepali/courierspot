@@ -5,7 +5,8 @@
 
 Tracking ID: {{ parcel.tracking_id }}
 Destination: {{ parcel.destination_country }}{% if carrier %}
-Carrier: {{ carrier }}{% if parcel.carrier_tracking_no %} ({{ parcel.carrier_tracking_no }}){% endif %}{% endif %}
+Carrier: {{ carrier }}{% if parcel.carrier_tracking_no %} ({{ parcel.carrier_tracking_no }}){% endif %}{% endif %}{% if carrier_url %}
+Track on {{ carrier|default:"carrier website" }}: {{ carrier_url }}{% endif %}
 Updated: {{ updated_at|date:"d M Y, g:i A" }}
 
 Track your shipment live:

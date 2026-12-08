@@ -26,7 +26,27 @@ class Parcel(models.Model):
         CANCELLED = 'CANCELLED', 'Cancelled'
 
     CARRIERS = [('FEDEX', 'FedEx'), ('DHL', 'DHL Express'), ('ARAMEX', 'Aramex'),
-                 ('DPD', 'DPD'),('UPS', 'UPS'),('LHR', 'LHR'),('AMS', 'AMS'),]
+                 ('DPD', 'DPD'),('UPS', 'UPS'),('LHR', 'LHR'),('AMS', 'AMS'),
+                 ('NEPALPOST', 'Nepal Post'), ('SKYNET', 'SkyNet'), ('TNT', 'TNT'),
+                 ('USPS', 'USPS'), ('ROYALMAIL', 'Royal Mail'), ('AUSPOST', 'Australia Post'),
+                 ('CANPOST', 'Canada Post'), ('JAPANPOST', 'Japan Post'), ('OTHER', 'Other'),]
+
+    # Where customers can follow the parcel on the carrier's own website.
+    # {n} = carrier tracking number. Carriers not listed use 17TRACK, which
+    # tracks almost every carrier and postal service (Nepal Post, DPD, ...).
+    CARRIER_TRACK_URLS = {
+        'FEDEX': 'https://www.fedex.com/fedextrack/?trknbr={n}',
+        'DHL': 'https://www.dhl.com/global-en/home/tracking/tracking-express.html?submit=1&tracking-id={n}',
+        'ARAMEX': 'https://www.aramex.com/track/results?ShipmentNumber={n}',
+        'UPS': 'https://www.ups.com/track?tracknum={n}',
+        'TNT': 'https://www.tnt.com/express/en_gc/site/shipping-tools/tracking.html?searchType=con&cons={n}',
+        'USPS': 'https://tools.usps.com/go/TrackConfirmAction?tLabels={n}',
+        'ROYALMAIL': 'https://www.royalmail.com/track-your-item#/tracking-results/{n}',
+        'AUSPOST': 'https://auspost.com.au/mypost/track/details/{n}',
+        'CANPOST': 'https://www.canadapost-postescanada.ca/track-reperage/en#/search?searchFor={n}',
+        'JAPANPOST': 'https://trackings.post.japanpost.jp/services/srv/search/direct?reqCodeNo1={n}&locale=en',
+    }
+    CARRIER_TRACK_FALLBACK = 'https://t.17track.net/en#nums={n}'
 
     tracking_id = models.CharField(max_length=20, unique=True, editable=False)
     branch = models.ForeignKey('operations.Branch', on_delete=models.PROTECT, related_name='parcels')
@@ -78,6 +98,15 @@ class Parcel(models.Model):
 
     def tracking_url(self):
         return settings.SITE_URL + reverse('public_track', args=[self.tracking_id])
+
+    def carrier_track_url(self):
+        """Link to this parcel on the carrier's website ('' if no number yet)."""
+        from urllib.parse import quote
+        number = (self.carrier_tracking_no or '').strip()
+        if not number:
+            return ''
+        pattern = self.CARRIER_TRACK_URLS.get(self.carrier, self.CARRIER_TRACK_FALLBACK)
+        return pattern.format(n=quote(number, safe=''))
 
     def generate_qr(self):
         """Make a QR pointing at this parcel's public tracking page."""

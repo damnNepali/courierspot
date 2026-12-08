@@ -26,10 +26,23 @@
   <!-- status headline -->
   <tr><td style="padding:30px 28px 8px;">
     <p style="margin:0 0 14px;font-size:15px;">Hi {{ name }},</p>
-    <span style="display:inline-block;background:{% if cancelled %}#6b7280{% elif delivered %}#16a34a{% else %}#EE4413{% endif %};color:#fff;font-size:12px;font-weight:bold;letter-spacing:.6px;text-transform:uppercase;padding:6px 12px;border-radius:20px;">Shipment update</span>
+    <span style="display:inline-block;background:{% if cancelled %}#6b7280{% elif delivered %}#16a34a{% else %}#EE4413{% endif %};color:#fff;font-size:12px;font-weight:bold;letter-spacing:.6px;text-transform:uppercase;padding:6px 12px;border-radius:20px;">{% if handover %}Carrier handover{% else %}Shipment update{% endif %}</span>
     <h1 style="margin:14px 0 8px;font-size:26px;line-height:1.25;color:#0A0C10;">{{ status_label }}</h1>
     <p style="margin:0;font-size:15px;line-height:1.55;color:#4b5563;">{{ message }}</p>
   </td></tr>
+
+  {% if handover %}
+  <!-- carrier tracking number (handover email) -->
+  <tr><td style="padding:20px 28px 0;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:2px dashed #EE4413;border-radius:12px;background:#fff7f4;">
+      <tr><td align="center" style="padding:18px 14px;">
+        <div style="font-size:12px;font-weight:bold;letter-spacing:.6px;text-transform:uppercase;color:#6b7280;">{{ carrier|default:"Carrier" }} tracking number</div>
+        <div style="margin-top:6px;font-size:26px;font-weight:bold;letter-spacing:1px;font-family:'Courier New',monospace;color:#0A0C10;">{{ parcel.carrier_tracking_no }}</div>
+        {% if carrier_url %}<a href="{{ carrier_url }}" style="display:inline-block;margin-top:14px;background:#0A0C10;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold;padding:12px 28px;border-radius:8px;">Track on {{ carrier|default:"carrier website" }} &rarr;</a>{% endif %}
+      </td></tr>
+    </table>
+  </td></tr>
+  {% endif %}
 
   {% if not cancelled %}
   <!-- progress bar -->
@@ -68,10 +81,10 @@
             <td style="padding:4px 0;">{% if boxes %}{{ boxes }} box{{ boxes|pluralize:"es" }}{% endif %}{% if boxes and weight %} · {% endif %}{% if weight %}{{ weight|floatformat:"-2" }} kg{% endif %}</td>
           </tr>
           {% endif %}
-          {% if carrier %}
+          {% if carrier and not handover %}
           <tr>
             <td style="padding:4px 0;color:#6b7280;">Carrier</td>
-            <td style="padding:4px 0;">{{ carrier }}{% if parcel.carrier_tracking_no %} · {{ parcel.carrier_tracking_no }}{% endif %}</td>
+            <td style="padding:4px 0;">{{ carrier }}{% if parcel.carrier_tracking_no %} · {% if carrier_url %}<a href="{{ carrier_url }}" style="color:#EE4413;font-weight:bold;">{{ parcel.carrier_tracking_no }}</a>{% else %}{{ parcel.carrier_tracking_no }}{% endif %}{% endif %}</td>
           </tr>
           {% endif %}
           <tr>
@@ -86,6 +99,7 @@
   <!-- button -->
   <tr><td align="center" style="padding:22px 28px 8px;">
     <a href="{{ track_url }}" style="display:inline-block;background:#EE4413;color:#ffffff;text-decoration:none;font-size:16px;font-weight:bold;padding:14px 34px;border-radius:8px;">Track your shipment</a>
+    {% if carrier_url and not handover %}<div style="margin-top:12px;font-size:13.5px;"><a href="{{ carrier_url }}" style="color:#EE4413;text-decoration:none;font-weight:bold;">Track on {{ carrier|default:"carrier website" }} ({{ parcel.carrier_tracking_no }}) &rarr;</a></div>{% endif %}
   </td></tr>
 
   <!-- history -->

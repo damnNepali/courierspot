@@ -24,6 +24,7 @@
         Destination: <b style="color:#fff">{{ parcel.destination_country }}</b>
         {% if parcel.carrier %} · Carrier: <b style="color:#fff">{{ parcel.get_carrier_display }}</b>
           {% if parcel.carrier_tracking_no %} ({{ parcel.carrier_tracking_no }}){% endif %}{% endif %}
+        {% if parcel.carrier_track_url %}<br><a href="{{ parcel.carrier_track_url }}" target="_blank" rel="noopener" style="color:var(--orange-light);font-weight:600">Track on {% if parcel.carrier %}{{ parcel.get_carrier_display }}{% else %}carrier website{% endif %} ↗</a>{% endif %}
       </p>
       <div class="tline">
         {% for step in timeline %}

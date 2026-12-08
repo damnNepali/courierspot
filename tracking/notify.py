@@ -20,7 +20,7 @@ import threading
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives, get_connection
 from django.db import transaction
-from django.db.models.signals import post_save
+from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
 from django.templatetags.static import static
 from django.template.loader import render_to_string
@@ -120,6 +120,8 @@ def _context(parcel, event):
         'delivered': status == 'DELIVERED',
         'steps': steps,
         'carrier': carrier,
+        'carrier_url': parcel.carrier_track_url(),
+        'handover': False,
         'boxes': boxes,
         'weight': weight,
         'track_url': parcel.tracking_url(),
@@ -144,6 +146,15 @@ def send_tracking_email(event_id):
 
         ctx = _context(parcel, event)
         subject = f"{ctx['status_label']} — Shipment {parcel.tracking_id} | Courier Spot"
+        return _deliver(parcel, recipients, ctx, subject)
+    except Exception:
+        logger.exception('Tracking email for event %s failed', event_id)
+        return 0
+
+
+def _deliver(parcel, recipients, ctx, subject):
+    """Send one personalised email per recipient. Never raises."""
+    try:
         reply_to = [parcel.branch.email] if getattr(parcel.branch, 'email', '') else None
 
         sent = 0
@@ -165,7 +176,7 @@ def send_tracking_email(event_id):
                 logger.exception('Tracking email to %s for %s failed', email, parcel.tracking_id)
         return sent
     except Exception:
-        logger.exception('Tracking email for event %s failed', event_id)
+        logger.exception('Email for %s failed', parcel.tracking_id)
         return 0
 
 
@@ -184,3 +195,70 @@ def tracking_event_created(sender, instance, created, **kwargs):
         transaction.on_commit(lambda: _send_in_background(instance.pk))
     except Exception:
         logger.exception('Could not schedule tracking email for event %s', instance.pk)
+
+
+# ---------------------------------------------------------------------------
+# Carrier handover: when staff save a carrier + carrier tracking number
+# (Carrier Handover box), the customer gets an email with that number and a
+# button to track it on the carrier's own website.
+# ---------------------------------------------------------------------------
+def send_handover_email(parcel_id):
+    """Send the 'handed over to <carrier>' email. Never raises."""
+    try:
+        parcel = Parcel.objects.select_related('branch').get(pk=parcel_id)
+        if parcel.is_draft or not (parcel.carrier_tracking_no or '').strip():
+            return 0
+        recipients = _recipients(parcel)
+        if not recipients:
+            return 0
+        event = parcel.events.order_by('-created_at').first()
+        if event is None:
+            event = TrackingEvent(parcel=parcel, status=parcel.status, location='',
+                                  created_at=timezone.now())
+        ctx = _context(parcel, event)
+        carrier = ctx['carrier'] or 'our delivery partner'
+        ctx.update({
+            'handover': True,
+            'status_label': f'Handed over to {carrier}',
+            'message': (f'Your shipment is now with {carrier}. Use the tracking number below '
+                        f'to follow it on the {carrier} website, or track it anytime with us.'),
+            'updated_at': timezone.localtime(),
+        })
+        subject = (f'Your {carrier} tracking number for shipment '
+                   f'{parcel.tracking_id} | Courier Spot')
+        return _deliver(parcel, recipients, ctx, subject)
+    except Exception:
+        logger.exception('Handover email for parcel %s failed', parcel_id)
+        return 0
+
+
+@receiver(pre_save, sender=Parcel, dispatch_uid='parcel_handover_remember')
+def _remember_carrier(sender, instance, **kwargs):
+    instance._old_carrier = None
+    if instance.pk:
+        try:
+            instance._old_carrier = (Parcel.objects.filter(pk=instance.pk)
+                                     .values_list('carrier', 'carrier_tracking_no').first())
+        except Exception:
+            pass
+
+
+@receiver(post_save, sender=Parcel, dispatch_uid='parcel_handover_email')
+def parcel_handover_saved(sender, instance, created, **kwargs):
+    if created or not getattr(settings, 'TRACKING_EMAILS_ENABLED', True):
+        return
+    number = (instance.carrier_tracking_no or '').strip()
+    old = getattr(instance, '_old_carrier', None)
+    if not number or old is None or instance.is_draft:
+        return
+    if (old[0] or '', (old[1] or '').strip()) == (instance.carrier or '', number):
+        return  # nothing changed — no email
+    pk = instance.pk
+    try:
+        if getattr(settings, 'TRACKING_EMAIL_SYNC', False):
+            transaction.on_commit(lambda: send_handover_email(pk))
+        else:
+            transaction.on_commit(lambda: threading.Thread(
+                target=send_handover_email, args=(pk,), daemon=True).start())
+    except Exception:
+        logger.exception('Could not schedule handover email for parcel %s', pk)
