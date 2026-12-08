@@ -133,6 +133,29 @@ STORAGES = {
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'  # swap for SMTP later
 
+# ---------------------------------------------------------------------------
+# Customer tracking-update emails (tracking/notify.py).
+# Real sending switches on only when EMAIL_HOST_PASSWORD is set in
+# cPanel -> Setup Python App -> Environment Variables. Without it, emails
+# are just printed to the log (console backend above) — nothing breaks.
+#   EMAIL_HOST_USER      e.g. updates@courierspot.com.np
+#   EMAIL_HOST_PASSWORD  that mailbox's password
+#   EMAIL_HOST           optional, default mail.courierspot.com.np
+#   EMAIL_PORT           optional, default 465 (SSL); 587 uses TLS
+# ---------------------------------------------------------------------------
+EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', 'updates@courierspot.com.np')
+if os.environ.get('EMAIL_HOST_PASSWORD'):
+    EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+    EMAIL_HOST = os.environ.get('EMAIL_HOST', 'mail.courierspot.com.np')
+    EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '465'))
+    EMAIL_USE_SSL = EMAIL_PORT == 465
+    EMAIL_USE_TLS = EMAIL_PORT == 587
+    EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD')
+    EMAIL_TIMEOUT = 20
+DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', f'Courier Spot <{EMAIL_HOST_USER}>')
+SERVER_EMAIL = EMAIL_HOST_USER
+TRACKING_EMAILS_ENABLED = os.environ.get('TRACKING_EMAILS_ENABLED', '1') != '0'
+
 # CSRF: required for login/forms to work over HTTPS in production
 CSRF_TRUSTED_ORIGINS = ["https://courierspot.com.np", "https://www.courierspot.com.np"]
 

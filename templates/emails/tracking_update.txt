@@ -1,0 +1,23 @@
+{% autoescape off %}Hi {{ name }},
+
+{{ status_label|upper }}
+{{ message }}
+
+Tracking ID: {{ parcel.tracking_id }}
+Destination: {{ parcel.destination_country }}{% if carrier %}
+Carrier: {{ carrier }}{% if parcel.carrier_tracking_no %} ({{ parcel.carrier_tracking_no }}){% endif %}{% endif %}
+Updated: {{ updated_at|date:"d M Y, g:i A" }}
+
+Track your shipment live:
+{{ track_url }}
+
+Shipment history:
+{% for s in steps %}- {{ s.when|date:"d M Y, g:i A" }}  {{ s.label }}
+{% endfor %}
+Questions? Contact {{ branch.name }}{% if branch.phone %} on {{ branch.phone }}{% endif %}{% if branch.email %} or reply to this email{% endif %}.
+
+Courier Spot Pvt. Ltd. — On Time, Everytime
+{{ site_url }}
+
+You are receiving this because your email is on shipment {{ parcel.tracking_id }}.
+{% endautoescape %}
